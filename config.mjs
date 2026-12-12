@@ -437,7 +437,8 @@ export function parseImportPayload(input, opts = {}) {
   let parsed;
   if (typeof input === "string") {
     try {
-      parsed = JSON.parse(input);
+      const cleaned = input.replace(/^\uFEFF/, "").trim();
+      parsed = JSON.parse(cleaned);
     } catch (err) {
       throw new Error(`JSON 解析失败：${err.message}`);
     }

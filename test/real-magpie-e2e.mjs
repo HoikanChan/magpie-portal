@@ -251,6 +251,21 @@ async function main() {
       `Expected configPath inside sandbox, got: ${uiState.configPath}`
     );
 
+    // Verify /api/import/preview & /api/import/apply work live inside Magpie-hosted OAuth UI
+    const previewResp = await fetch(uiUrl + "/api/import/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        raw: "\uFEFF" + JSON.stringify({ k8sNamespace: "llm", k8sPodSelector: "app=sidecar", socketPath: "/var/run/llm.sock", apiPath: "/v1", poolSize: 2 }),
+        fileName: "remote-config.json",
+        currentConfig: uiState.config,
+      }),
+    });
+    assert.equal(previewResp.status, 200, "POST /api/import/preview must succeed in real Magpie OAuth UI");
+    const previewData = await previewResp.json();
+    assert.equal(previewData.format, "legacy-remote-config");
+    console.log("  OK: /api/import/preview succeeded inside Magpie-hosted UI.");
+
     // Run 3-step live connectivity test inside real Magpie's spawned OAuth UI
     const testEnv = {
       enabled: true,

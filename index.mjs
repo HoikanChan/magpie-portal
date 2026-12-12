@@ -706,10 +706,12 @@ function createMagpiePortalRuntime(options = {}) {
               }
             };
 
-            if (authSignal) {
-              authSignal.addEventListener("abort", () => {
-                closeCurrent();
-              }, { once: true });
+            // Only guard abort during authorize() itself; do NOT keep listening to authSignal
+            // after authorize() returns, because Magpie's authorize RPC context ends as soon as
+            // authorize() resolves (callback() receives its own long-lived cbSignal).
+            if (authSignal?.aborted) {
+              await closeCurrent();
+              return { type: "failed", error: "配置已取消" };
             }
 
             return {

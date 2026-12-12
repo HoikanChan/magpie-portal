@@ -775,12 +775,25 @@ test("Magpie Host Contract: export purity, provider.models fellBack, header sani
     assert.equal(res[FELL_BACK], true, "must mark magpie.fellBack on corrupted JSON");
     assert.ok(res["a/m1"], "must preserve previous models on fallback");
 
-    // 5. OAuth callback respects AbortSignal and closes server immediately
+    // 5. Aborting authSignal AFTER authorize() returns must NOT kill the config server (regression for ERR_CONNECTION_REFUSED)
     const oauthMethod = runtime.hooks.auth.methods[0];
-    const ac = new AbortController();
-    const authRes = await oauthMethod.authorize(undefined, { signal: ac.signal });
-    const cbPromise = authRes.callback(undefined, { signal: ac.signal });
-    ac.abort();
+    const authAc = new AbortController();
+    const cbAc = new AbortController();
+    const authRes = await oauthMethod.authorize(undefined, { signal: authAc.signal });
+    authAc.abort(); // simulates Magpie Go defer cancel() on authorize RPC completion
+    const bomImportResp = await fetch(authRes.url + "/api/import/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        raw: "\uFEFF" + JSON.stringify({ k8sNamespace: "llm", k8sPodSelector: "app=sidecar", socketPath: "/var/run/llm.sock" }),
+        fileName: "remote-config.json",
+      }),
+    });
+    assert.equal(bomImportResp.status, 200, "server must stay alive after authSignal ends and parse BOM JSON");
+
+    // 6. OAuth callback respects cbSignal and closes server immediately when sign-in is cancelled
+    const cbPromise = authRes.callback(undefined, { signal: cbAc.signal });
+    cbAc.abort();
     const cbRes = await cbPromise;
     assert.equal(cbRes.type, "failed");
     await assert.rejects(() => fetch(authRes.url + "/api/state"));

@@ -1489,8 +1489,8 @@ export function renderConfigPageHtml() {
           <div style="font-size:22px; margin-bottom:6px">📄</div>
           <div><strong>拖拽 .json 配置文件到此处</strong>，或点击选择本地文件</div>
           <div class="field-help" style="margin-top:4px">自动识别标准 <code>portal.json / bridge.json</code> 与旧版 <code>remote-config.json</code></div>
-          <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
         </div>
+        <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
 
         <div class="field">
           <div style="display:flex; justify-content:space-between; align-items:center">
@@ -1534,23 +1534,25 @@ export function renderConfigPageHtml() {
   </div>
 
   <!-- Export Modal -->
-  <div id="exportModal" class="modal">
-    <div class="modal-header">
-      <div class="modal-title" id="exportModalTitle">📤 导出配置</div>
-      <button class="btn btn-sm btn-ghost" data-close-modal="exportModal">✕</button>
-    </div>
-    <div class="modal-body">
-      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600">
-        <input type="checkbox" id="exportSanitizeCheck" checked />
-        启用安全脱敏（默认推荐：自动清空 <code>ssh.identityFile</code> 并剔除含 authorization / token / key 的敏感 Header）
-      </label>
-      <div id="exportSanitizeInfo" class="callout success hidden"></div>
-      <textarea id="exportPreviewTextarea" class="mono" rows="12" readonly></textarea>
-    </div>
-    <div class="modal-footer">
-      <button class="btn" data-close-modal="exportModal">关闭</button>
-      <button id="copyExportBtn" class="btn">📋 复制 JSON</button>
-      <button id="downloadExportBtn" class="btn btn-primary">⬇️ 下载 .json 文件</button>
+  <div id="exportModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title" id="exportModalTitle">📤 导出配置</div>
+        <button class="btn btn-sm btn-ghost" data-close-modal="exportModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600">
+          <input type="checkbox" id="exportSanitizeCheck" checked />
+          启用安全脱敏（默认推荐：自动清空 <code>ssh.identityFile</code> 并剔除含 authorization / token / key 的敏感 Header）
+        </label>
+        <div id="exportSanitizeInfo" class="callout success hidden"></div>
+        <textarea id="exportPreviewTextarea" class="mono" rows="12" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" data-close-modal="exportModal">关闭</button>
+        <button id="copyExportBtn" class="btn">📋 复制 JSON</button>
+        <button id="downloadExportBtn" class="btn btn-primary">⬇️ 下载 .json 文件</button>
+      </div>
     </div>
   </div>
 
@@ -1727,10 +1729,17 @@ export function renderConfigPageHtml() {
       }
 
       async function api(path, opts = {}) {
-        const res = await fetch(path, {
-          headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
-          ...opts,
-        });
+        let res;
+        try {
+          res = await fetch(path, {
+            headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+            ...opts,
+          });
+        } catch (err) {
+          throw new Error(
+            "无法连接到本地配置服务（可能已完成配置并自动关闭，或 Magpie 登录窗口已取消）。请回到 Magpie 重新点击连接打开新的配置页，或使用 npm run ui 独立启动。"
+          );
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(data.error || ("请求失败: HTTP " + res.status));
@@ -2146,8 +2155,13 @@ export function renderConfigPageHtml() {
           if (finish && state.mode === "oauth") {
             const banner = document.createElement("div");
             banner.className = "callout success";
-            banner.innerHTML = '<div>🎉</div><div><strong>配置已完成并同步至 Magpie！</strong> 本配置页即将断开连接，您可以关闭此浏览器标签页并回到 Magpie 使用模型。</div>';
+            banner.innerHTML = '<div>🎉</div><div><strong>配置已完成并同步至 Magpie！</strong> 本临时配置服务已关闭，请关闭此浏览器标签页并回到 Magpie 使用模型；如需再次修改请重新在 Magpie 中点击连接。</div>';
             document.querySelector(".workspace-inner").prepend(banner);
+            // Disable server-backed controls so user does not hit closed temporary server on stale tab
+            ["saveBtn", "saveAndFinishBtn", "testConnBtn", "openImportBtn", "welcomeImportBtn", "discoverModelsBtn", "quickProbeSshBtn", "reprobeSshBtn"].forEach((id) => {
+              const el = $(id);
+              if (el) el.disabled = true;
+            });
           }
         } catch (err) {
           toast("保存失败：" + err.message, "error", 5000);
@@ -2881,7 +2895,7 @@ export async function startConfigServer(options = {}) {
           ? normalizeConfig(body.currentConfig)
           : configStore.getConfig();
         const preview = previewImport(body.raw, currentConfig, { fileName: body.fileName });
-        sendJson(res, 200, preview);
+        sendJson(res, 200, preview, isOAuth);
         return;
       }
 
@@ -2895,7 +2909,7 @@ export async function startConfigServer(options = {}) {
           conflictStrategy: body.conflictStrategy,
           fileName: body.fileName,
         });
-        sendJson(res, 200, merged);
+        sendJson(res, 200, merged, isOAuth);
         return;
       }
 
@@ -2907,7 +2921,7 @@ export async function startConfigServer(options = {}) {
           envIds: body.envIds,
           sanitize: body.sanitize !== false,
         });
-        sendJson(res, 200, result);
+        sendJson(res, 200, result, isOAuth);
         return;
       }
 
@@ -2917,10 +2931,15 @@ export async function startConfigServer(options = {}) {
         const ssh = body.ssh || {};
         const keyInfo = ensureSshKey(ssh.identityFile || undefined);
         const commands = buildRemoteInstallCommands(ssh, keyInfo.publicKey);
-        sendJson(res, 200, {
-          ...keyInfo,
-          commands,
-        });
+        sendJson(
+          res,
+          200,
+          {
+            ...keyInfo,
+            commands,
+          },
+          isOAuth
+        );
         return;
       }
 
@@ -2931,7 +2950,7 @@ export async function startConfigServer(options = {}) {
           spawnFn: transportOptions.spawnFn,
           sshBinary: transportOptions.sshBinary,
         });
-        sendJson(res, 200, result);
+        sendJson(res, 200, result, isOAuth);
         return;
       }
 
@@ -2946,11 +2965,11 @@ export async function startConfigServer(options = {}) {
       if (method === "POST" && pathname === "/api/models/discover") {
         const body = await readJsonBody(req);
         const result = await handleDiscoverModels(body.envId, body.env, transportOptions);
-        sendJson(res, 200, result);
+        sendJson(res, 200, result, isOAuth);
         return;
       }
 
-      sendJson(res, 404, { error: `未知接口: ${method} ${pathname}` });
+      sendJson(res, 404, { error: `未知接口: ${method} ${pathname}` }, isOAuth);
     } catch (err) {
       if (!res.headersSent) {
         sendJson(res, 400, { error: err.message || String(err) }, isOAuth);
