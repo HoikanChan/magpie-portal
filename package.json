@@ -1,0 +1,55 @@
+{
+  "name": "magpie-portal",
+  "version": "1.0.0",
+  "description": "Magpie / OpenCode Provider Plugin for internal network LLM services with visual config UI and pluggable transports",
+  "type": "module",
+  "main": "./opencode.mjs",
+  "exports": {
+    ".": "./opencode.mjs",
+    "./server": "./opencode.mjs",
+    "./core": "./index.mjs",
+    "./config": "./config.mjs",
+    "./pool-manager": "./pool-manager.mjs",
+    "./transports": "./transports/registry.mjs",
+    "./transports/base": "./transports/base.mjs",
+    "./transports/k8s-unix-socket": "./transports/k8s-unix-socket.mjs",
+    "./ui": "./ui/config-server.mjs"
+  },
+  "files": [
+    "opencode.mjs",
+    "index.mjs",
+    "config.mjs",
+    "pool-manager.mjs",
+    "transports",
+    "ui",
+    "assets",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "ui": "node ui/config-server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:magpie": "node test/real-magpie-e2e.mjs"
+  },
+  "keywords": [
+    "magpie",
+    "opencode",
+    "opencode-plugin",
+    "plugin",
+    "llm",
+    "ssh",
+    "kubernetes",
+    "unix-socket"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HoikanChan/magpie-portal.git"
+  },
+  "homepage": "https://github.com/HoikanChan/magpie-portal#readme",
+  "bugs": {
+    "url": "https://github.com/HoikanChan/magpie-portal/issues"
+  },
+  "license": "MIT"
+}
