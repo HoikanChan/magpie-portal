@@ -4,6 +4,8 @@
 
 符合 **Magpie / OpenCode Provider Plugin** 规范的内网大模型接入插件（纯 Node.js 20+ ESM，零构建、零第三方运行依赖）。
 
+> 📖 **团队成员上手请直接阅读图文版用户手册：[Magpie 与 Magpie Portal 团队使用手册](docs/USER_GUIDE.md)**（含「什么是 Magpie」、5 步配置实操截图、工具调用方式与 FAQ）。
+
 ## 核心特性
 
 - **全程可视化配置页**：通过 Magpie 连接入口（OAuth 流程）自动拉起本地配置页，内置完整新手引导、参数查找命令手册与故障排查表。
